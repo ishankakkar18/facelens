@@ -7,21 +7,31 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Register from './pages/Register'
-import { warmUp } from './lib/api'
+import { getToken, warmUp } from './lib/api'
+import { prefetchAllRoutes, routeLoaders } from './lib/preload'
 
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Analyze = lazy(() => import('./pages/Analyze'))
-const Result = lazy(() => import('./pages/Result'))
-const Tracker = lazy(() => import('./pages/Tracker'))
-const Progress = lazy(() => import('./pages/Progress'))
-const History = lazy(() => import('./pages/History'))
-const Compare = lazy(() => import('./pages/Compare'))
-const Doctor = lazy(() => import('./pages/Doctor'))
-const Settings = lazy(() => import('./pages/Settings'))
+const Dashboard = lazy(routeLoaders['/dashboard'])
+const Analyze = lazy(routeLoaders['/analyze'])
+const Result = lazy(routeLoaders['/result'])
+const Tracker = lazy(routeLoaders['/tracker'])
+const Progress = lazy(routeLoaders['/progress'])
+const History = lazy(routeLoaders['/history'])
+const Compare = lazy(routeLoaders['/compare'])
+const Doctor = lazy(routeLoaders['/doctor'])
+const Settings = lazy(routeLoaders['/settings'])
 
 export default function App() {
   useEffect(() => {
     warmUp()
+
+    // Once the first screen is idle, quietly pull in the remaining app chunks.
+    if (!getToken()) return
+    const idle =
+      window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 50 }), 1200))
+    const handle = idle(() => prefetchAllRoutes())
+    return () => {
+      if (window.cancelIdleCallback && typeof handle === 'number') window.cancelIdleCallback(handle)
+    }
   }, [])
 
   return (

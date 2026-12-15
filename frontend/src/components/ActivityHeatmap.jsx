@@ -102,7 +102,7 @@ export default function ActivityHeatmap({
             return (
               <div
                 key={week[0].date}
-                className="w-3 shrink-0 text-[9px] font-medium uppercase tracking-wide text-slate-400"
+                className="w-3.5 shrink-0 text-[9px] font-semibold uppercase tracking-wide text-slate-500"
               >
                 {month !== previousMonth ? month : ''}
               </div>
@@ -115,29 +115,21 @@ export default function ActivityHeatmap({
         {weeks.map((week) => (
           <div key={week[0].date} className="flex shrink-0 flex-col gap-[3px]">
             {week.map((day) => {
+              if (day.empty) {
+                return <span key={day.date} aria-hidden="true" className="h-3.5 w-3.5" />
+              }
               const selected = selectedDate === day.date
               return (
                 <button
                   key={day.date}
                   type="button"
-                  disabled={day.empty}
-                  onClick={() => !day.empty && onSelect?.(day)}
-                  title={
-                    day.empty
-                      ? ''
-                      : `${formatDate(day.date)} · ${dayLabel(day)}`
-                  }
-                  aria-label={
-                    day.empty ? '' : `${formatDate(day.date)}: ${dayLabel(day)}`
-                  }
-                  className={`h-3 w-3 rounded-[3px] transition ${
-                    day.empty ? 'cursor-default bg-transparent' : LEVELS[levelFor(day)]
-                  } ${
+                  onClick={() => onSelect?.(day)}
+                  title={`${formatDate(day.date)} · ${dayLabel(day)}`}
+                  aria-label={`${formatDate(day.date)}: ${dayLabel(day)}`}
+                  className={`h-3.5 w-3.5 rounded-[3px] transition ${LEVELS[levelFor(day)]} ${
                     selected
                       ? 'ring-2 ring-brand-500 ring-offset-1'
-                      : !day.empty
-                        ? 'hover:ring-2 hover:ring-brand-300'
-                        : ''
+                      : 'hover:ring-2 hover:ring-brand-300'
                   }`}
                 />
               )

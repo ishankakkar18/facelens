@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ActivityHeatmap from '../components/ActivityHeatmap'
 import Icon from '../components/Icons'
-import { Alert, Badge, EmptyState, PageHeader, Spinner } from '../components/UI'
+import { Alert, Badge, EmptyState, PageHeader, Skeleton, Spinner } from '../components/UI'
 import { useAuth } from '../context/AuthContext'
 import { analysisApi, insightsApi, trackerApi } from '../lib/api'
 import { formatDate, greeting, isoDaysAgo, todayISO } from '../lib/format'
@@ -21,17 +21,24 @@ function ProgressRing({ value }) {
   return (
     <div className="relative h-24 w-24">
       <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
-        <circle cx="40" cy="40" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="8" />
+        <defs>
+          <linearGradient id="dashRing" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#6366f1" />
+            <stop offset="100%" stopColor="#a855f7" />
+          </linearGradient>
+        </defs>
+        <circle cx="40" cy="40" r={radius} fill="none" stroke="#eef2ff" strokeWidth="8" />
         <circle
           cx="40"
           cy="40"
           r={radius}
           fill="none"
-          stroke="#4f46e5"
+          stroke="url(#dashRing)"
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
+          className="transition-[stroke-dashoffset] duration-700 ease-out"
         />
       </svg>
       <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-slate-900">
@@ -121,8 +128,24 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-brand-600">
-        <Spinner className="h-7 w-7" />
+      <div className="animate-fade-in">
+        <div className="mb-7 flex items-end justify-between gap-3">
+          <div>
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="mt-2.5 h-4 w-32" />
+          </div>
+          <Skeleton className="h-11 w-36 rounded-xl" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <Skeleton key={item} className="h-[126px] rounded-2xl" />
+          ))}
+        </div>
+        <div className="mt-6 grid gap-4 lg:grid-cols-5">
+          <Skeleton className="h-80 rounded-2xl lg:col-span-3" />
+          <Skeleton className="h-80 rounded-2xl lg:col-span-2" />
+        </div>
+        <Skeleton className="mt-6 h-40 rounded-2xl" />
       </div>
     )
   }
@@ -180,7 +203,7 @@ export default function Dashboard() {
       </div>
 
       {latestAnalysis?.result_json?.biggest_issue && (
-        <div className="card mt-6 border-l-4 border-rose-400 p-5">
+        <div className="card mt-6 border-l-4 border-rose-400 bg-gradient-to-r from-rose-50/70 via-white to-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
@@ -244,11 +267,17 @@ export default function Dashboard() {
                         <button
                           onClick={() => toggleHabit(item)}
                           disabled={busyHabit === item.habit.id}
-                          className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100 disabled:opacity-60"
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition duration-200 hover:shadow-sm disabled:opacity-60 ${
+                            item.completed
+                              ? 'bg-brand-50/60 ring-1 ring-brand-100/70'
+                              : 'bg-slate-50/80 ring-1 ring-transparent hover:bg-white hover:ring-brand-100'
+                          }`}
                         >
                           <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
-                              item.completed ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-slate-300'
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition ${
+                              item.completed
+                                ? 'bg-gradient-to-br from-brand-500 to-violet-600 text-white shadow-sm'
+                                : 'bg-white ring-1 ring-slate-300'
                             }`}
                           >
                             {item.completed && <Icon name="check" className="h-4 w-4" />}
@@ -337,8 +366,8 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Link to="/tracker" className="card flex items-center gap-4 p-5 transition hover:ring-brand-200">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+        <Link to="/tracker" className="card card-hover flex items-center gap-4 p-5">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-violet-100 text-brand-600 ring-1 ring-brand-100">
             <Icon name="calendar" className="h-5 w-5" />
           </span>
           <span>
@@ -346,8 +375,8 @@ export default function Dashboard() {
             <span className="text-sm text-slate-500">Day-wise checklist and custom habits</span>
           </span>
         </Link>
-        <Link to="/progress" className="card flex items-center gap-4 p-5 transition hover:ring-brand-200">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+        <Link to="/progress" className="card card-hover flex items-center gap-4 p-5">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-600 ring-1 ring-emerald-100">
             <Icon name="chart" className="h-5 w-5" />
           </span>
           <span>
