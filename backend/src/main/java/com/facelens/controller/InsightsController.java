@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +30,12 @@ public class InsightsController {
     private final AnalysisRepository analysisRepository;
     private final GeminiService geminiService;
     private final ObjectMapper objectMapper;
+
+    // Analyses are immutable, so the AI summary for a given pair never changes.
+    // Cache it so revisiting the dashboard or comparison is instant instead of
+    // paying for another 5-15s Gemini call.
+    private final Map<String, Map<String, Object>> summaryCache = new ConcurrentHashMap<>();
+    private static final int MAX_CACHED_SUMMARIES = 500;
 
     public InsightsController(
             AnalysisRepository analysisRepository,
@@ -77,12 +84,19 @@ public class InsightsController {
         Map<String, Object> currentResult = parse(current);
         Map<String, Object> diff = diff(previousResult, currentResult);
 
-        Map<String, Object> ai = null;
+        String cacheKey = previous.getId() + ":" + current.getId();
+        Map<String, Object> ai = summaryCache.get(cacheKey);
         String aiError = null;
-        try {
-            ai = geminiService.summarizeChanges(previousResult, currentResult);
-        } catch (ApiException exception) {
-            aiError = exception.getMessage();
+        if (ai == null) {
+            try {
+                ai = geminiService.summarizeChanges(previousResult, currentResult);
+                if (summaryCache.size() >= MAX_CACHED_SUMMARIES) {
+                    summaryCache.clear();
+                }
+                summaryCache.put(cacheKey, ai);
+            } catch (ApiException exception) {
+                aiError = exception.getMessage();
+            }
         }
 
         Map<String, Object> response = new LinkedHashMap<>();

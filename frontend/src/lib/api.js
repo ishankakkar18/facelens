@@ -52,6 +52,7 @@ async function request(path, options = {}) {
     form,
     timeout = DEFAULT_TIMEOUT,
     cache = true,
+    cacheTtl = CACHE_TTL,
     retries = method === 'GET' ? 1 : 0,
   } = options
 
@@ -60,7 +61,7 @@ async function request(path, options = {}) {
 
   if (isGet && cache) {
     const hit = getCache.get(cacheKey)
-    if (hit && Date.now() - hit.at < CACHE_TTL) {
+    if (hit && Date.now() - hit.at < cacheTtl) {
       return hit.data
     }
   }
@@ -271,7 +272,10 @@ export const insightsApi = {
     if (previousId) params.set('previous_id', previousId)
     if (currentId) params.set('current_id', currentId)
     const query = params.toString()
-    return request(`/api/insights/changes${query ? `?${query}` : ''}`, { timeout: 45000 })
+    return request(`/api/insights/changes${query ? `?${query}` : ''}`, {
+      timeout: 45000,
+      cacheTtl: 10 * 60 * 1000,
+    })
   },
 }
 
