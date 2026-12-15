@@ -57,6 +57,7 @@ export default function Dashboard() {
   const [changesNote, setChangesNote] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [insightsLoading, setInsightsLoading] = useState(false)
   const [busyHabit, setBusyHabit] = useState(null)
 
   const groupedHabits = useMemo(() => {
@@ -91,20 +92,31 @@ export default function Dashboard() {
         setSummary(data)
         setHeatmap(heatmapDays)
         setLatestAnalysis(analysisPage.items?.[0] || null)
+        // Paint the dashboard right away. The plain-language comparison can
+        // take several seconds on the server, so it loads in the background.
+        setLoading(false)
         if (analysisPage.total >= 2) {
-          try {
-            const insight = await insightsApi.changes()
-            if (active) setChanges(insight)
-          } catch (err) {
-            if (active) setChangesNote(err.message)
-          }
-        } else if (active) {
+          setInsightsLoading(true)
+          insightsApi
+            .changes()
+            .then((insight) => {
+              if (active) setChanges(insight)
+            })
+            .catch((err) => {
+              if (active) setChangesNote(err.message)
+            })
+            .finally(() => {
+              if (active) setInsightsLoading(false)
+            })
+        } else {
           setChangesNote('')
+          setInsightsLoading(false)
         }
       } catch (err) {
-        if (active) setError(err.message)
-      } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setError(err.message)
+          setLoading(false)
+        }
       }
     }
     load()
@@ -332,6 +344,17 @@ export default function Dashboard() {
               <Link to="/compare" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600">
                 View full comparison <Icon name="arrowRight" className="h-4 w-4" />
               </Link>
+            </div>
+          ) : insightsLoading ? (
+            <div className="mt-4 space-y-2.5" aria-label="Summarising what changed">
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-24 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-11/12" />
+              <Skeleton className="h-4 w-3/4" />
+              <p className="pt-1 text-xs text-slate-500">Summarising what changed…</p>
             </div>
           ) : (
             <div className="mt-3">
