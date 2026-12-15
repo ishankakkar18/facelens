@@ -3,6 +3,7 @@ const TOKEN_KEY = 'facelens_token'
 
 const DEFAULT_TIMEOUT = 30000
 const CACHE_TTL = 45000
+const SESSION_PREFIX = 'facelens_cache:'
 
 export class ApiError extends Error {
   constructor(message, status, data = null) {
@@ -29,7 +30,41 @@ export function setToken(token) {
 const getCache = new Map()
 const inflight = new Map()
 
+function readSession(key, ttl) {
+  try {
+    const raw = sessionStorage.getItem(SESSION_PREFIX + key)
+    if (!raw) return null
+    const entry = JSON.parse(raw)
+    if (Date.now() - entry.at < ttl) return entry.data
+  } catch {
+    /* storage unavailable or corrupted */
+  }
+  return null
+}
+
+function writeSession(key, data) {
+  try {
+    sessionStorage.setItem(SESSION_PREFIX + key, JSON.stringify({ at: Date.now(), data }))
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
+function clearSessionCache(prefix) {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const key = sessionStorage.key(i)
+      if (key && key.startsWith(SESSION_PREFIX) && (!prefix || key.slice(SESSION_PREFIX.length).startsWith(prefix))) {
+        sessionStorage.removeItem(key)
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 export function invalidateCache(prefix) {
+  clearSessionCache(prefix)
   if (!prefix) {
     getCache.clear()
     return
@@ -53,6 +88,7 @@ async function request(path, options = {}) {
     timeout = DEFAULT_TIMEOUT,
     cache = true,
     cacheTtl = CACHE_TTL,
+    sessionCache = false,
     retries = method === 'GET' ? 1 : 0,
   } = options
 
@@ -63,6 +99,13 @@ async function request(path, options = {}) {
     const hit = getCache.get(cacheKey)
     if (hit && Date.now() - hit.at < cacheTtl) {
       return hit.data
+    }
+    if (sessionCache) {
+      const stored = readSession(cacheKey, cacheTtl)
+      if (stored) {
+        getCache.set(cacheKey, { at: Date.now(), data: stored })
+        return stored
+      }
     }
   }
 
@@ -134,7 +177,10 @@ async function request(path, options = {}) {
     inflight.set(cacheKey, run)
     run
       .then((data) => {
-        if (cache) getCache.set(cacheKey, { at: Date.now(), data })
+        if (cache) {
+          getCache.set(cacheKey, { at: Date.now(), data })
+          if (sessionCache) writeSession(cacheKey, data)
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -275,6 +321,7 @@ export const insightsApi = {
     return request(`/api/insights/changes${query ? `?${query}` : ''}`, {
       timeout: 45000,
       cacheTtl: 10 * 60 * 1000,
+      sessionCache: true,
     })
   },
 }
